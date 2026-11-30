@@ -13,17 +13,15 @@ ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
 # Stage 2: serve the bundle with nginx.
-FROM nginx:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 
-ENV PORT=80
+ENV PORT=8080
 ENV API_URL=
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY docker-entrypoint.d/40-app-config.sh /docker-entrypoint.d/40-app-config.sh
-RUN chmod +x /docker-entrypoint.d/40-app-config.sh
 
-EXPOSE 80
+EXPOSE 8080
 # The host sets PORT; nginx reads it through the template above.
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
