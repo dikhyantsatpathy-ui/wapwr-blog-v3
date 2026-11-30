@@ -56,7 +56,9 @@ jobs:
           cache-from: type=gha,scope=v3-frontend
           cache-to: type=gha,mode=max,scope=v3-frontend
 
-      # The web host watches this repository and rebuilds the same commit as
-      # soon as this push lands, so there is no separate deploy hook to call.
+      # The OpenShift sandbox runs the published images. Pull the new tag and
+      # restart the deployments there (see README, Deployment):
+      #   oc import-image wapwr-v3-api:latest --from=docker.io/... --confirm
+      #   oc rollout restart deploy/wapwr-v3-api deploy/wapwr-v3-web
       - name: Deployment hand-off
-        run: echo "Images published; the host's GitHub integration deploys this commit."
+        run: echo "Images published to Docker Hub; the sandbox pulls the new tag on the next rollout."

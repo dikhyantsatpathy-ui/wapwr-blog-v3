@@ -1,10 +1,17 @@
 # Deploy Index
 
+This is variant 3: a cool-palette sidebar index, newest post first, with the write form on its own
+page.
+
 A small MERN blog built for **CSE 3395, Assignment 4** (Containerization, Cloud Deployment and
 CI/CD Automation of a MERN Stack Blog Application), B.Tech CSIT, 5th semester, ITER (SOA).
 
 You can read the latest posts, open a single post and publish a new one. The API validates every
 field on the server, and the React form validates the same rules before it sends anything.
+
+- Live site: https://wapwr-v3-web-dikhyantsatpathy-dev.apps.rm1.0a51.p1.openshiftapps.com
+- API: https://wapwr-v3-api-dikhyantsatpathy-dev.apps.rm1.0a51.p1.openshiftapps.com
+- Images: `koropanda72/wapwr-blog-v3-backend`, `koropanda72/wapwr-blog-v3-frontend`
 
 ## Stack
 
@@ -14,28 +21,21 @@ field on the server, and the React form validates the same rules before it sends
 | Backend | Node 22, Express 5, Mongoose 8, Vitest + Supertest |
 | Database | MongoDB 7 (Docker locally, MongoDB Atlas in the cloud) |
 | Packaging | Docker, Docker Compose |
-| CI/CD | GitHub Actions, Docker Hub, Render |
+| CI/CD | GitHub Actions, Docker Hub, Red Hat OpenShift sandbox |
 
 ## Run it locally
 
 ```bash
-# 1. database
+# whole stack: frontend on 8080, API on 5000, Mongo on 27017
+docker compose up --build
+
+# or one piece at a time
 docker run -d --name wapwr-mongo -p 27017:27017 mongo:7
-
-# 2. backend
-cd backend
-cp .env.example .env
-npm install
-npm run dev          # http://localhost:5000
-
-# 3. frontend
-cd ../frontend
-cp .env.example .env
-npm install
-npm run dev          # http://localhost:5173
+cd backend && cp .env.example .env && npm install && npm run dev   # :5000
+cd frontend && npm install && npm run dev                          # :5173
 ```
 
-Optional: `node scripts/seed.js` fills the database with five sample posts.
+Optional: `API_URL=http://localhost:5000 node scripts/seed.js` fills the database with five posts.
 
 ## Scripts
 
@@ -62,16 +62,44 @@ Responses always look like `{ success, data }` or `{ success: false, message, er
 ## Environment variables
 
 Backend: `PORT`, `MONGODB_URI`, `CORS_ORIGIN`, `NODE_ENV`.
-Frontend: `VITE_API_URL` (baked in at build time by Vite).
 
-Real values never go into git. Use `.env.example` as the template, GitHub secrets in CI, and
-Render environment variables in the cloud.
+Frontend: `API_URL`, read at container start. nginx serves `/config.js` with the value, the bundle
+reads `window.__APP_CONFIG__` first and falls back to `VITE_API_URL` (build time) and then to
+`http://localhost:5000`. One image therefore runs on any host without a rebuild.
+
+Real values never go into git. Use `.env.example` as the template, GitHub secrets in CI, and the
+host's environment panel in the cloud.
+
+## Deployment
+
+1. Push to `main`. CI runs lint and tests, CD builds `linux/amd64` images and pushes `:latest` and
+   `:<sha>` to Docker Hub.
+2. The OpenShift sandbox pulls those images (`oc new-app --image=...`), receives `MONGODB_URI`,
+   `CORS_ORIGIN`, `API_URL` and `PORT` as environment variables, and exposes each service as a
+   route with edge TLS.
+
+Commands used for this variant:
+
+```bash
+oc new-app --name=wapwr-v3-api \
+  --image=docker.io/koropanda72/wapwr-blog-v3-backend:latest \
+  -e NODE_ENV=production -e PORT=5000 \
+  -e MONGODB_URI=... -e CORS_ORIGIN=https://wapwr-v3-web-...
+oc expose svc/wapwr-v3-api --port=5000
+oc patch route wapwr-v3-api --type merge \
+  -p '{"spec":{"tls":{"termination":"edge","insecureEdgeTerminationPolicy":"Redirect"}}}'
+
+oc new-app --name=wapwr-v3-web \
+  --image=docker.io/koropanda72/wapwr-blog-v3-frontend:latest \
+  -e API_URL=https://wapwr-v3-api-... -e PORT=8080
+oc expose svc/wapwr-v3-web --port=8080
+```
 
 ## Layout
 
 ```
 backend/    Express API, Mongoose model, validation, tests
-frontend/   React app, API client, TanStack Query hooks, CSS
+frontend/   React app, API client, TanStack Query hooks, CSS, nginx config
 scripts/    seed script
 .github/    CI and CD workflows
 ```
