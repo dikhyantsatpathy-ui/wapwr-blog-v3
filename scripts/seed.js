@@ -23,7 +23,7 @@ Now docker compose up builds three services, creates a network, mounts a named v
     coverImage: '/covers/blueprint.svg',
     content: `I changed VITE_API_URL on the server, redeployed, and the frontend still called the old address. The reason is simple once you see it: Vite does a text replacement during the build. The value is baked into the bundle, so changing an environment variable later does nothing.
 
-For this project I pass the URL as a Docker build argument and rebuild the image when it changes. The alternative is a runtime config file that nginx writes when the container starts, which is more flexible but more moving parts.
+My first fix was a Docker build argument, which meant rebuilding the image for every host. Halfway through I switched to a small config file that nginx serves, filled from the API_URL variable when the container starts. The bundle reads that first, so one image works on my laptop and in the cloud without a rebuild.
 
 The lesson I wrote on a sticky note: for the frontend, the environment variable is an input to the build, not to the container.`,
   },

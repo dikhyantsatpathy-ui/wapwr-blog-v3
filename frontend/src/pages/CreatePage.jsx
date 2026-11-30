@@ -52,7 +52,7 @@ export function CreatePage() {
         <h1>Submit a post</h1>
         <p>
           Title, content and author are required. Separate tags with commas. The cover image
-          needs a full http or https URL.
+          takes a full http or https URL, or a path like /covers/pipeline.svg.
         </p>
       </div>
 
